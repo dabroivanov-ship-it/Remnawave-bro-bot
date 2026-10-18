@@ -18,6 +18,7 @@ from app.database.models import (
     Subscription,
     SubscriptionConversion,
     SubscriptionStatus,
+    Tariff,
     TrafficPurchase,
     Transaction,
     TransactionType,
