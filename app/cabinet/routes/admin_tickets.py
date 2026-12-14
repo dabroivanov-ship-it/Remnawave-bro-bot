@@ -165,6 +165,17 @@ def _message_to_response(message: TicketMessage) -> TicketMessageResponse:
         except (TypeError, KeyError, ValueError) as exc:
             logger.warning('Failed to parse media_items', message_id=message.id, error=str(exc))
             items = None
+
+    admin_id = None
+    admin_name = None
+    admin_username = None
+    if message.is_from_admin:
+        author = getattr(message, 'user', None)
+        if author is not None:
+            admin_id = author.id
+            admin_name = author.full_name
+            admin_username = author.username
+
     return TicketMessageResponse(
         id=message.id,
         message_text=message.message_text or '',
@@ -175,6 +186,9 @@ def _message_to_response(message: TicketMessage) -> TicketMessageResponse:
         media_caption=message.media_caption,
         media_items=items,
         created_at=message.created_at,
+        admin_id=admin_id,
+        admin_name=admin_name,
+        admin_username=admin_username,
     )
 
 
@@ -365,7 +379,7 @@ async def get_all_tickets(
 ):
     """Get all tickets for admin."""
     # Base query with user relationship
-    query = select(Ticket).options(selectinload(Ticket.messages), selectinload(Ticket.user))
+    query = select(Ticket).options(selectinload(Ticket.messages).selectinload(TicketMessage.user), selectinload(Ticket.user))
 
     # Build count query
     count_query = select(func.count()).select_from(Ticket)
@@ -414,7 +428,7 @@ async def get_ticket_detail(
 ):
     """Get ticket with all messages for admin."""
     query = (
-        select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.messages), selectinload(Ticket.user))
+        select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.messages).selectinload(TicketMessage.user), selectinload(Ticket.user))
     )
 
     result = await db.execute(query)
@@ -479,7 +493,7 @@ async def reply_to_ticket(
 
     message = TicketMessage(
         ticket_id=ticket.id,
-        user_id=ticket.user_id,
+        user_id=admin.id,
         message_text=request.message,
         is_from_admin=True,
         has_media=has_media,
@@ -497,6 +511,9 @@ async def reply_to_ticket(
 
     await db.commit()
     await db.refresh(message)
+
+    # Attach the admin author so the response carries who replied.
+    message.user = admin
 
     # Try to notify user via Telegram
     try:
@@ -545,7 +562,7 @@ async def update_ticket_status(
         )
 
     query = (
-        select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.messages), selectinload(Ticket.user))
+        select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.messages).selectinload(TicketMessage.user), selectinload(Ticket.user))
     )
 
     result = await db.execute(query)
@@ -604,7 +621,7 @@ async def update_ticket_priority(
         )
 
     query = (
-        select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.messages), selectinload(Ticket.user))
+        select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.messages).selectinload(TicketMessage.user), selectinload(Ticket.user))
     )
 
     result = await db.execute(query)

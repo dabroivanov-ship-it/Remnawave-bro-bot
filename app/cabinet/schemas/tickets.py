@@ -60,6 +60,10 @@ class TicketMessageResponse(BaseModel):
     media_caption: str | None = None
     media_items: list[TicketMediaItem] | None = None
     created_at: datetime
+    # Admin author identity (populated for admin messages in the admin view)
+    admin_id: int | None = None
+    admin_name: str | None = None
+    admin_username: str | None = None
 
     class Config:
         from_attributes = True
