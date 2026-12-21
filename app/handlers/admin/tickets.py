@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import structlog
 from aiogram import Bot, Dispatcher, F, types
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1036,6 +1036,21 @@ async def block_user_permanently(callback: types.CallbackQuery, db_user: User, d
         await callback.answer('❌ Ошибка', show_alert=True)
 
 
+UNREACHABLE_CHAT_PHRASES = (
+    'chat not found',
+    'bot was blocked by the user',
+    'user is deactivated',
+    "bot can't initiate conversation",
+    "can't initiate conversation",
+    'user not found',
+)
+
+
+def _is_unreachable_chat_error(error: Exception) -> bool:
+    text = str(error).lower()
+    return any(phrase in text for phrase in UNREACHABLE_CHAT_PHRASES)
+
+
 async def notify_user_about_ticket_reply(bot: Bot, ticket: Ticket, reply_text: str, db: AsyncSession):
     """Уведомить пользователя о новом ответе в тикете"""
     try:
@@ -1107,25 +1122,51 @@ async def notify_user_about_ticket_reply(bot: Bot, ticket: Ticket, reply_text: s
                     reply_markup=keyboard,
                 )
                 return
-            except TelegramBadRequest as photo_error:
-                logger.error(
-                    'Не удалось отправить фото-уведомление пользователю для тикета',
+            except (TelegramBadRequest, TelegramForbiddenError) as photo_error:
+                if _is_unreachable_chat_error(photo_error):
+                    logger.warning(
+                        'Не удалось уведомить пользователя об ответе в тикете: чат недоступен',
+                        chat_id=chat_id,
+                        ticket_id=ticket.id,
+                        reason=str(photo_error),
+                    )
+                    return
+                logger.warning(
+                    'Не удалось отправить фото-уведомление пользователю для тикета, пробуем текстом',
                     chat_id=chat_id,
                     ticket_id=ticket.id,
                     photo_error=photo_error,
                 )
             except Exception as e:
-                logger.error('Не удалось отправить фото-уведомление', error=e)
+                logger.warning('Не удалось отправить фото-уведомление', error=e)
         # Фоллбек: текстовое уведомление
-        await bot.send_message(
-            chat_id=chat_id,
-            text=base_text,
-            reply_markup=keyboard,
-        )
+        try:
+            await bot.send_message(
+                chat_id=chat_id,
+                text=base_text,
+                reply_markup=keyboard,
+            )
+        except (TelegramBadRequest, TelegramForbiddenError) as send_error:
+            if _is_unreachable_chat_error(send_error):
+                logger.warning(
+                    'Не удалось уведомить пользователя об ответе в тикете: чат недоступен',
+                    chat_id=chat_id,
+                    ticket_id=ticket.id,
+                    reason=str(send_error),
+                )
+                return
+            raise
 
         logger.info('Ticket # reply notification sent to user', ticket_id=ticket.id, chat_id=chat_id)
 
     except Exception as e:
+        if _is_unreachable_chat_error(e):
+            logger.warning(
+                'Не удалось уведомить пользователя об ответе в тикете: чат недоступен',
+                ticket_id=ticket.id,
+                error=str(e),
+            )
+            return
         logger.error('Error notifying user about ticket reply', error=e)
 
 
