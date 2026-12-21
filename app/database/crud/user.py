@@ -1034,6 +1034,15 @@ def _subscription_user_match_clause(
     return User.id.in_(sub_query.distinct().scalar_subquery())
 
 
+def _apply_audience_filter(query, audience: str | None):
+    if audience == 'recent_email':
+        from app.services.broadcast_service import recent_email_activity_conditions
+
+        for condition in recent_email_activity_conditions():
+            query = query.where(condition)
+    return query
+
+
 async def get_users_list(
     db: AsyncSession,
     offset: int = 0,
@@ -1046,6 +1055,7 @@ async def get_users_list(
     promo_group_id: int | None = None,
     campaign_id: int | None = None,
     partner_id: int | None = None,
+    audience: str | None = None,
     order_by_balance: bool = False,
     order_by_traffic: bool = False,
     order_by_last_activity: bool = False,
@@ -1060,6 +1070,8 @@ async def get_users_list(
 
     if status:
         query = query.where(User.status == status.value)
+
+    query = _apply_audience_filter(query, audience)
 
     subscription_clause = _subscription_user_match_clause(subscription_status, tariff_ids)
     if subscription_clause is not None:
@@ -1165,11 +1177,14 @@ async def get_users_count(
     promo_group_id: int | None = None,
     campaign_id: int | None = None,
     partner_id: int | None = None,
+    audience: str | None = None,
 ) -> int:
     query = select(func.count(User.id))
 
     if status:
         query = query.where(User.status == status.value)
+
+    query = _apply_audience_filter(query, audience)
 
     subscription_clause = _subscription_user_match_clause(subscription_status, tariff_ids)
     if subscription_clause is not None:

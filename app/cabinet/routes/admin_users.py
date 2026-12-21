@@ -536,6 +536,11 @@ async def list_users(
     promo_group_id: int | None = Query(None),
     campaign_id: int | None = Query(None),
     partner_id: int | None = Query(None),
+    audience: str | None = Query(
+        None,
+        max_length=32,
+        description='Audience preset, e.g. recent_email (same as email broadcast filter)',
+    ),
     sort_by: SortByEnum = Query(SortByEnum.CREATED_AT),
     admin: User = Depends(require_permission('users:read')),
     db: AsyncSession = Depends(get_cabinet_db),
@@ -571,6 +576,8 @@ async def list_users(
         except ValueError:
             tariff_ids = None
 
+    audience_filter = audience if audience == 'recent_email' else None
+
     users = await get_users_list(
         db=db,
         offset=offset,
@@ -583,6 +590,7 @@ async def list_users(
         promo_group_id=promo_group_id,
         campaign_id=campaign_id,
         partner_id=partner_id,
+        audience=audience_filter,
         order_by_balance=order_by_balance,
         order_by_traffic=order_by_traffic,
         order_by_last_activity=order_by_last_activity,
@@ -600,6 +608,7 @@ async def list_users(
         promo_group_id=promo_group_id,
         campaign_id=campaign_id,
         partner_id=partner_id,
+        audience=audience_filter,
     )
 
     # Get spending stats for all users
