@@ -90,6 +90,7 @@ class MonitoringService:
         self._notified_users: set[str] = set()
         self._last_cleanup = datetime.now(UTC)
         self._sla_task = None
+        self._node_connection_task = None
         # In-memory fallback для cooldown автоплатежей (на случай недоступности Redis)
         self._autopay_fail_notified_at: dict[int, datetime] = {}
 
@@ -184,6 +185,11 @@ class MonitoringService:
                 self._sla_task = asyncio.create_task(self._sla_loop())
         except Exception as e:
             logger.error('Не удалось запустить SLA-мониторинг', error=e)
+        try:
+            if not self._node_connection_task or self._node_connection_task.done():
+                self._node_connection_task = asyncio.create_task(self._node_connection_loop())
+        except Exception as e:
+            logger.error('Не удалось запустить проверку соединения нод', error=e)
 
         while self.is_running:
             try:
@@ -200,6 +206,11 @@ class MonitoringService:
         try:
             if self._sla_task and not self._sla_task.done():
                 self._sla_task.cancel()
+        except Exception:
+            pass
+        try:
+            if self._node_connection_task and not self._node_connection_task.done():
+                self._node_connection_task.cancel()
         except Exception:
             pass
 
@@ -2490,6 +2501,83 @@ class MonitoringService:
                 )
         except Exception as e:
             logger.error('Ошибка проверки SLA тикетов', error=e)
+
+    async def _node_connection_loop(self):
+        """Следит за isConnected нод и пишет в топик инфраструктуры.
+
+        Вебхуки node.connection_lost / node.connection_restored панель не присылает,
+        поэтому статус берётся из списка нод. Первый снимок только запоминается.
+        """
+        while self.is_running:
+            try:
+                await self._check_node_connections()
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error('Ошибка проверки соединения нод', error=e)
+            await asyncio.sleep(60)
+
+    async def _check_node_connections(self):
+        if not getattr(settings, 'REMNAWAVE_WEBHOOK_NOTIFY_NODE_CONNECTION_STATUS', True):
+            return
+        if not self.bot:
+            return
+
+        from app.external.remnawave_api import RemnaWaveTimeoutError
+        from app.services.admin_notification_service import AdminNotificationService, NotificationCategory
+        from app.services.remnawave_service import RemnaWaveService
+        from app.utils.cache import cache
+
+        try:
+            async with RemnaWaveService().get_api_client() as api:
+                nodes = await api.get_all_nodes()
+        except RemnaWaveTimeoutError as e:
+            logger.warning('Проверка нод пропущена: таймаут панели', error=e)
+            return
+        except Exception as e:
+            logger.warning('Проверка нод пропущена: панель не ответила', error=e)
+            return
+
+        current = {
+            node.uuid: bool(node.is_connected)
+            for node in nodes
+            if getattr(node, 'uuid', None)
+        }
+        if not current:
+            return
+
+        state_key = 'remnawave_node_connection_state'
+        previous = await cache.get(state_key)
+        await cache.set(state_key, current, expire=7 * 24 * 3600)
+        if not isinstance(previous, dict) or not previous:
+            logger.info('Состояние нод сохранено, уведомления начнутся со следующей смены', nodes=len(current))
+            return
+
+        service = AdminNotificationService(self.bot)
+        for node in nodes:
+            if not node.uuid or node.uuid not in previous:
+                continue
+            connected = bool(node.is_connected)
+            if bool(previous[node.uuid]) == connected:
+                continue
+            title = '✅ Соединение с нодой восстановлено' if connected else '🚨 Потеряно соединение с нодой'
+            lines = [f'<b>{title}</b>']
+            if node.name:
+                lines.append(f'Имя: <code>{html.escape(node.name)}</code>')
+            if node.address:
+                lines.append(f'Адрес: <code>{html.escape(node.address)}</code>')
+            if node.is_disabled:
+                lines.append('В панели нода выключена')
+            sent = await service.send_webhook_notification(
+                '\n'.join(lines),
+                category=NotificationCategory.INFRASTRUCTURE,
+            )
+            logger.info(
+                'Смена соединения ноды',
+                name=node.name,
+                connected=connected,
+                notified=sent,
+            )
 
     async def _sla_loop(self):
         try:
