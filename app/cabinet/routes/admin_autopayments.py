@@ -14,7 +14,7 @@ from app.database.crud.saved_payment_method import (
     get_saved_payment_method_by_id,
     list_users_with_saved_payment_methods,
 )
-from app.database.models import SavedPaymentMethod, User
+from app.database.models import SavedPaymentMethod, Subscription, User
 from app.services.permission_service import PermissionService
 from app.utils.payment_logger import payment_logger as logger
 
@@ -46,6 +46,9 @@ class AutopaymentUserItem(BaseModel):
     cards_count: int
     cards: list[SavedCardItem]
     last_linked_at: datetime | None = None
+    subscription_active: bool = False
+    subscription_status: str | None = None
+    subscription_end_date: datetime | None = None
 
 
 class AutopaymentsListResponse(BaseModel):
@@ -84,6 +87,41 @@ class UnlinkSavedCardResponse(BaseModel):
 
 def _user_has_autopay(user: User) -> bool:
     return any(getattr(sub, 'autopay_enabled', False) for sub in (user.subscriptions or []))
+
+
+_ACTIVE_SUBSCRIPTION_STATUSES = {'active', 'trial'}
+
+
+def _subscription_end(sub: Subscription) -> datetime | None:
+    end = getattr(sub, 'end_date', None)
+    if end is not None and end.tzinfo is None:
+        end = end.replace(tzinfo=UTC)
+    return end
+
+
+def _subscription_summary(user: User) -> tuple[bool, str | None, datetime | None]:
+    """Return (is_active, status, end_date) for the user's actual subscription."""
+    subs = list(getattr(user, 'subscriptions', None) or [])
+    if not subs:
+        return False, None, None
+
+    now = datetime.now(UTC)
+    alive = [
+        sub
+        for sub in subs
+        if getattr(sub, 'status', None) in ('active', 'trial', 'limited')
+        and _subscription_end(sub) is not None
+        and _subscription_end(sub) > now
+    ]
+    if alive:
+        chosen = max(alive, key=lambda sub: _subscription_end(sub))
+    else:
+        chosen = max(subs, key=lambda sub: _subscription_end(sub) or datetime.min.replace(tzinfo=UTC))
+
+    end = _subscription_end(chosen)
+    status = getattr(chosen, 'actual_status', None) or getattr(chosen, 'status', None)
+    is_active = status in _ACTIVE_SUBSCRIPTION_STATUSES
+    return is_active, status, end
 
 
 def _serialize_card(card: SavedPaymentMethod) -> SavedCardItem:
@@ -142,6 +180,7 @@ async def list_autopayment_users(
         if method_type:
             active_cards = [c for c in cards if (c.method_type or '') == method_type]
         last_linked = max((c.created_at for c in active_cards), default=None)
+        subscription_active, subscription_status, subscription_end_date = _subscription_summary(user)
         items.append(
             AutopaymentUserItem(
                 user_id=user.id,
@@ -154,6 +193,9 @@ async def list_autopayment_users(
                 cards_count=len(active_cards),
                 cards=[_serialize_card(c) for c in active_cards],
                 last_linked_at=last_linked,
+                subscription_active=subscription_active,
+                subscription_status=subscription_status,
+                subscription_end_date=subscription_end_date,
             )
         )
 
