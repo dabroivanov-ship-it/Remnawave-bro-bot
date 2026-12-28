@@ -1,95 +1,88 @@
 <p align="center">
-  <img src="assets/logo.png" alt="VPN BRO" width="128" />
+  <img src="assets/logo.png" alt="VPN BRO" width="132" />
 </p>
 
-# VPN BRO Bot
+<h1 align="center">VPN BRO Bot</h1>
 
-Система для продажи подписок в Telegram и вебе с веб-админкой, интегрированная с Remnawave 3.0.0+ ([docs.rw](https://docs.rw)).
+<p align="center">
+  <b>Telegram-бот + Cabinet API для продажи VPN-подписок и роутеров</b><br/>
+  Интеграция с панелью <a href="https://docs.rw">Remnawave 3.0.0+</a>, личным кабинетом и веб-админкой
+</p>
 
-Cabinet API работает на порту `:8080`.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.13" />
+  <img src="https://img.shields.io/badge/aiogram-3-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="aiogram 3" />
+  <img src="https://img.shields.io/badge/FastAPI-Cabinet_API-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Remnawave-3.0%2B-4B5563?style=for-the-badge" alt="Remnawave 3.0+" />
+  <img src="https://img.shields.io/badge/Docker-ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+</p>
+
+<p align="center">
+  <a href="https://vpnbro.pro"><b>🌐 Сайт</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/dabroivanov-ship-it/cabinet"><b>🖥 Веб-кабинет</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://t.me/broremnawave"><b>💬 Сообщество</b></a>
+  &nbsp;·&nbsp;
+  <a href="CHANGELOG.md"><b>📜 Changelog</b></a>
+</p>
+
+---
+
+> **VPN BRO Bot** — это полноценная система продаж: Telegram-бот, REST API для кабинета, админ-панель и интеграция с Remnawave. Подписки, тарифы, платежи, промокоды, партнёрка, лендинги и контент-сайт — в одном стеке.
+
+## 📦 Репозитории
 
 | Репозиторий | Назначение |
-|-------------|------------|
-| **Remnawave-bro-bot** (этот) | Telegram-бот + Cabinet API |
-| [cabinet](https://github.com/dabroivanov-ship-it/cabinet) | Веб-кабинет |
+| :--- | :--- |
+| **Remnawave-bro-bot** <sub>(этот)</sub> | Telegram-бот + Cabinet API на порту `:8080` |
+| [cabinet](https://github.com/dabroivanov-ship-it/cabinet) | Веб-кабинет, сайт и админ-панель |
 
 ---
 
-## Возможности
+## ✨ Возможности
 
-### Подписки
-- Тарифы на разные сроки, мультитариф
-- Трафик: безлимит / лимит / пакеты с докупкой
-- Лимит устройств или без ограничений
-- Выбор серверов: авто (тариф) или вручную (конфигуратор)
-- Триал (в т.ч. платный) → переход на платную подписку
-- Корзина при нехватке баланса, автопродление, подарки
-- Веб-лендинги для продажи без входа в кабинет
+| | |
+| :--- | :--- |
+| **🚀 Подписки** | Тарифы на разные сроки и мультитариф · лимиты трафика и пакеты с докупкой · лимит устройств · выбор серверов (авто или вручную) · триал (в т.ч. платный) · корзина при нехватке баланса · автопродление · подарки · веб-лендинги без входа |
+| **💳 Платежи** | Несколько провайдеров параллельно (карты, СБП, Stars, крипто) · единый баланс → покупка подписки · автопокупка после пополнения · сохранённые карты и рекуррент · фискализация NaloGO · гостевые оплаты с лендингов |
+| **📣 Маркетинг** | Промокоды · реферальная программа и партнёрка с выводом · рассылки по сегментам · кампании с трекингом · лендинги · конкурсы · персональные скидки · обязательная подписка на каналы |
+| **🌐 Веб** | Сайт + личный кабинет + Telegram Mini App · гайды и база знаний из админки · SEO-страницы · статус серверов · магазин роутеров · рекомендуемые клиенты на главной (Incy / Happ) |
+| **🛠 Админка** | Telegram- и веб-панель · RBAC · пользователи, платежи, балансы, автоплатежи · уведомления в топики (покупки, тикеты, ноды, биллинг) · мониторинг трафика · техработы · бэкапы БД |
 
-### Платежи
-- Много провайдеров параллельно (карты, СБП, Stars, крипто)
-- Единый баланс → покупка подписки
-- Автопокупка после пополнения, сохранённые карты (рекуррент)
-- Фискализация НалоGo, гостевые оплаты с лендингов
+<details>
+<summary><b>💳 Поддерживаемые платёжные провайдеры</b></summary>
 
-Основные: **YooKassa**, **Telegram Stars**, **CryptoBot**, **Platega**, **MulenPay**, **WATA**, **Tribute** и другие — см. `.env.example`.
+**YooKassa** · **Telegram Stars** · **CryptoBot** · **Platega** · **MulenPay** · **WATA** · **Tribute** · **Heleket** · **Pal24** · **CloudPayments** · **FreeKassa** · **Kassa AI** · **RioPay** · **SeverPay** · **RollyPay** · **PayPear** · **OverPay** · **AuraPay**
 
-### Маркетинг
-- Промокоды, рефералка и партнёрка с выводом
-- Рассылки по сегментам, кампании с трекингом
-- Лендинги, конкурсы, персональные скидки
-- Обязательная подписка на каналы
+Полный список и переменные — в [`.env.example`](.env.example).
 
-### Веб
-- Сайт + личный кабинет + Telegram Mini App
-- Гайды / база знаний из админки, SEO-страницы
-- Статус серверов, магазин роутеров
-- Рекомендуемые клиенты на главной (Incy / Happ)
-
-### Админка
-- Telegram и веб-панель, RBAC
-- Пользователи, платежи, балансы, автоплатежи
-- Уведомления в топики (покупки, тикеты, ноды, биллинг Remnawave)
-- Мониторинг трафика, техработы, бэкапы БД
+</details>
 
 ---
 
-## Изменения VPN BRO
+## 🧩 Изменения VPN BRO
 
-Кастом относительно upstream Bedolaga / Remnawave-стека. Сайт: [vpnbro.pro](https://vpnbro.pro).
+Кастом относительно upstream **Bedolaga / Remnawave**-стека.
 
-### Кабинет API и контент
-- CMS гайдов / базы знаний, SEO HTML из БД
-- Рекомендуемые клиенты на главной (Incy / Happ)
-- Биллинг Remnawave: серверы, оплаты, просрочки; уведомления в Telegram-топик
-- Кампании: веб-ссылка `/login?campaign=`, бонусы без нулевого баланса
-- Домен vpnbro.pro: URL кабинета, CORS, return URL платежей
+- **Кабинет API и контент** — CMS гайдов и базы знаний, SEO HTML из БД, рекомендуемые клиенты на главной, биллинг Remnawave с уведомлениями в Telegram-топик, кампании `/login?campaign=`, домен `vpnbro.pro`.
+- **Платежи и финансы** — списание с сохранённой карты при пополнении, автоплатежи и финансы в админке, налоги NaloGO, лендинги и гостевые покупки.
+- **Прочее** — магазин роутеров, рефералка и партнёрка, WebSocket для тикетов, rate limit публичного статуса, исправления Remnawave 3.x.
 
-### Платежи и финансы
-- Списание с сохранённой карты при пополнении баланса
-- Автоплатежи, финансы в админке, налоги / NaloGO
-- Лендинги и гостевые покупки
-
-### Прочее
-- Магазин роутеров, рефералка / партнёрка
-- WebSocket для тикетов
-- Rate limit публичного статуса серверов
-- Исправления Remnawave 3.x (id трафика / сброс)
-
-Подробнее по датам — в [`CHANGELOG.md`](CHANGELOG.md).
+История по датам — в [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## Требования
+## 🐳 Требования
 
 - Linux-сервер с **Docker** и **Docker Compose**
 - Токен бота от [@BotFather](https://t.me/BotFather)
-- Доступ к панели Remnawave
-- Для кабинета: свой домен + обратный прокси (Caddy / Nginx)
+- Доступ к панели **Remnawave**
+- Свой домен и обратный прокси (**Caddy** / **Nginx**) — для кабинета
 
 ---
 
-## Установка
+## 🚀 Установка
 
 ### 1. Клонирование и `.env`
 
@@ -101,7 +94,16 @@ cd remnawave-bro-bot
 cp .env.example .env
 ```
 
-Заполните минимум: `BOT_TOKEN`, `ADMIN_IDS`, `REMNAWAVE_*`, при необходимости блок `CABINET_*` и платежи — см. `.env.example`.
+Заполните минимум:
+
+```env
+BOT_TOKEN=...
+ADMIN_IDS=...
+REMNAWAVE_URL=...
+REMNAWAVE_API_TOKEN=...
+```
+
+При необходимости добавьте блок `CABINET_*` и нужные платёжные провайдеры — все параметры описаны в [`.env.example`](.env.example).
 
 ### 2. Запуск
 
@@ -109,20 +111,22 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Проверка:
+### 3. Проверка
 
 ```bash
 docker compose ps
+
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/health
 # ожидается 200, 401 или 403
+
 docker compose logs bot --since 2m | tail -30
 ```
 
-Дальше — сборка и прокси фронта: [инструкция в cabinet](https://github.com/dabroivanov-ship-it/cabinet#установка).
+Дальше — сборка и прокси фронтенда: [инструкция в cabinet](https://github.com/dabroivanov-ship-it/cabinet#установка).
 
 ---
 
-## Обновление
+## 🔄 Обновление
 
 ```bash
 cd /root/remnawave-bro-bot
@@ -130,42 +134,39 @@ git pull origin main
 docker compose up -d --build bot
 ```
 
-Миграции БД применяются автоматически при старте контейнера.
+> Миграции БД применяются автоматически при старте контейнера.
 
 ---
 
-## Полезные команды
+## 🧰 Полезные команды
 
-```bash
-# Статус
-docker compose ps
-
-# Логи бота
-docker compose logs bot -f --tail 100
-
-# Перезапуск только бота
-docker compose restart bot
-
-# Полный перезапуск стека
-docker compose down && docker compose up -d
-```
+| Команда | Что делает |
+| :--- | :--- |
+| `docker compose ps` | Статус контейнеров |
+| `docker compose logs bot -f --tail 100` | Логи бота в реальном времени |
+| `docker compose restart bot` | Перезапуск только бота |
+| `docker compose down && docker compose up -d` | Полный перезапуск стека |
 
 ---
 
-## Переменные окружения (кабинет)
+## ⚙️ Переменные окружения (кабинет)
 
 | Переменная | Описание |
-|------------|----------|
+| :--- | :--- |
 | `CABINET_ENABLED` | Включить Cabinet API |
 | `CABINET_URL` | Публичный URL кабинета (`https://example.com`) |
 | `CABINET_JWT_SECRET` | Секрет JWT (`openssl rand -hex 32`) |
-| `CABINET_ALLOWED_ORIGINS` | CORS (ваш домен кабинета) |
+| `CABINET_ALLOWED_ORIGINS` | CORS — домен кабинета |
 
-Полный список — в `.env.example`.
+Полный список — в [`.env.example`](.env.example).
 
 ---
 
 ## 💬 Сообщество
 
-- Группа — [@broremnawave](https://t.me/broremnawave)
-- Тестирование — [vpnbro.pro](https://vpnbro.pro)
+- **Telegram-группа:** [@broremnawave](https://t.me/broremnawave)
+- **Тестовый сайт:** [vpnbro.pro](https://vpnbro.pro)
+
+<p align="center">
+  <sub>VPN BRO · Интернет без границ</sub>
+</p>
