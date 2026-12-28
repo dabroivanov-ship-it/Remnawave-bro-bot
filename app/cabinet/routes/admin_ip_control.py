@@ -133,7 +133,7 @@ def _status_payload(scan: dict[str, Any] | None = None) -> IpControlStatusRespon
 
 @router.get('/status', response_model=IpControlStatusResponse)
 async def get_ip_control_status(
-    _admin: User = Depends(require_permission('users:read')),
+    _admin: User = Depends(require_permission('remnawave:read')),
 ):
     last = await ip_control_service.get_last_scan()
     return _status_payload(last)
@@ -141,7 +141,7 @@ async def get_ip_control_status(
 
 @router.post('/scan', response_model=IpControlStatusResponse)
 async def run_ip_control_scan(
-    _admin: User = Depends(require_permission('users:read')),
+    _admin: User = Depends(require_permission('remnawave:read')),
 ):
     if not ip_control_service.remnawave_service.is_configured:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, 'Remnawave is not configured')
