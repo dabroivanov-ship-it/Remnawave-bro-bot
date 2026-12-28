@@ -4,8 +4,6 @@ from fastapi import APIRouter
 
 from .account_linking import merge_router as merge_router, router as account_linking_router
 from .admin_apps import router as admin_apps_router
-from .app_update import admin_router as admin_app_update_router, router as app_update_router
-from .android_app import admin_router as admin_android_app_router, router as android_app_router
 from .admin_audit_log import router as admin_audit_log_router
 from .admin_autopayments import router as admin_autopayments_router
 from .admin_balances import router as admin_balances_router
@@ -157,10 +155,6 @@ router.include_router(admin_button_styles_router)
 router.include_router(admin_menu_layout_router)
 router.include_router(admin_channels_router)
 router.include_router(admin_apps_router)
-router.include_router(app_update_router)
-router.include_router(admin_app_update_router)
-router.include_router(android_app_router)
-router.include_router(admin_android_app_router)
 router.include_router(admin_roles_router)
 router.include_router(admin_routers_router)
 router.include_router(admin_policies_router)
