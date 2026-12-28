@@ -586,6 +586,52 @@ async def get_sales_stats(
             Transaction.created_at <= period_end,
             or_(Transaction.description.is_(None), ~_ADDON_DESCRIPTION),
         )
+        sale_rows_result = await db.execute(
+            select(
+                Transaction.user_id,
+                Transaction.description,
+                Transaction.created_at,
+            )
+            .where(sale_filter)
+            .order_by(Transaction.created_at)
+        )
+        sale_rows = sale_rows_result.all()
+
+        tariff_rows = await db.execute(select(Tariff.id, Tariff.name).where(Tariff.name.isnot(None)))
+        tariff_options = sorted(
+            [
+                (int(row.id), str(row.name).strip())
+                for row in tariff_rows
+                if row.name and str(row.name).strip()
+            ],
+            key=lambda item: len(item[1]),
+            reverse=True,
+        )
+
+        sale_user_ids = {int(row.user_id) for row in sale_rows}
+        user_tariffs: dict[int, tuple[int, str]] = {}
+        if sale_user_ids:
+            user_tariff_rows = await db.execute(
+                select(Subscription.user_id, Tariff.id, Tariff.name)
+                .join(Tariff, Subscription.tariff_id == Tariff.id)
+                .where(Subscription.user_id.in_(sale_user_ids), Tariff.name.isnot(None))
+                .order_by(Subscription.created_at.desc())
+            )
+            for uid, tid, tname in user_tariff_rows:
+                if int(uid) not in user_tariffs and tname and str(tname).strip():
+                    user_tariffs[int(uid)] = (int(tid), str(tname).strip())
+
+        def _resolve_tariff(user_id: int, description: str | None) -> tuple[int, str]:
+            text = (description or '').strip().lower()
+            if text:
+                for tid, name in tariff_options:
+                    if name.lower() in text:
+                        return tid, name
+            fallback = user_tariffs.get(int(user_id))
+            if fallback:
+                return fallback
+            return 0, 'Без тарифа'
+
         totals_result = await db.execute(select(func.count(Transaction.id).label('count')).where(sale_filter))
         totals = totals_result.one()
         total_sales = totals.count
@@ -596,30 +642,33 @@ async def get_sales_stats(
         total_revenue = revenue_result.scalar() or 0
         avg_order = total_revenue // total_sales if total_sales > 0 else 0
 
-        by_tariff_query = await db.execute(
-            select(
-                Tariff.id.label('tariff_id'),
-                Tariff.name.label('tariff_name'),
-                func.count(Subscription.id).label('count'),
+        tariff_counts: dict[tuple[int, str], int] = {}
+        daily_tariff_counts: dict[tuple[str, int, str], int] = {}
+        for row in sale_rows:
+            tariff_id, tariff_name = _resolve_tariff(row.user_id, row.description)
+            tariff_counts[(tariff_id, tariff_name)] = tariff_counts.get((tariff_id, tariff_name), 0) + 1
+            created_at = row.created_at
+            if hasattr(created_at, 'date'):
+                date_str = created_at.date().isoformat()
+            else:
+                date_str = str(created_at)[:10]
+            daily_tariff_counts[(date_str, tariff_id, tariff_name)] = (
+                daily_tariff_counts.get((date_str, tariff_id, tariff_name), 0) + 1
             )
-            .join(Tariff, Subscription.tariff_id == Tariff.id, isouter=True)
-            .where(base_filter)
-            .group_by(Tariff.id, Tariff.name)
-            .order_by(func.count(Subscription.id).desc())
+
+        by_tariff = [
+            SalesByTariffItem(tariff_id=tariff_id, tariff_name=name, count=count)
+            for (tariff_id, name), count in sorted(
+                tariff_counts.items(),
+                key=lambda item: (-item[1], item[0][1].lower()),
+            )
+        ]
+        named_tariffs = [item for item in by_tariff if item.tariff_name != 'Без тарифа']
+        top_tariff_name = (
+            named_tariffs[0].tariff_name
+            if named_tariffs
+            else (by_tariff[0].tariff_name if by_tariff else '-')
         )
-        by_tariff = []
-        top_tariff_name = '-'
-        for i, row in enumerate(by_tariff_query):
-            name = row.tariff_name or 'Unknown'
-            by_tariff.append(
-                SalesByTariffItem(
-                    tariff_id=row.tariff_id or 0,
-                    tariff_name=name,
-                    count=row.count,
-                )
-            )
-            if i == 0:
-                top_tariff_name = name
 
         # Use epoch extraction / 86400 for correct total days (EXTRACT(day) only returns the day component)
         period_days_expr = cast(
@@ -665,26 +714,13 @@ async def get_sales_stats(
             for row in daily_query
         ]
 
-        # Daily sales grouped by tariff
-        tariff_name_col = func.coalesce(Tariff.name, 'Unknown')
-        daily_by_tariff_query = await db.execute(
-            select(
-                func.date(Subscription.created_at).label('date'),
-                tariff_name_col.label('tariff_name'),
-                func.count(Subscription.id).label('count'),
-            )
-            .join(Tariff, Subscription.tariff_id == Tariff.id, isouter=True)
-            .where(base_filter)
-            .group_by(func.date(Subscription.created_at), tariff_name_col)
-            .order_by(func.date(Subscription.created_at), tariff_name_col)
-        )
+        # Daily sales grouped by tariff (same attribution as by_tariff)
         daily_by_tariff = [
-            DailyTariffSalesItem(
-                date=row.date.isoformat() if hasattr(row.date, 'isoformat') else str(row.date),
-                tariff_name=row.tariff_name,
-                count=row.count,
+            DailyTariffSalesItem(date=date_str, tariff_name=name, count=count)
+            for (date_str, _tariff_id, name), count in sorted(
+                daily_tariff_counts.items(),
+                key=lambda item: (item[0][0], item[0][2].lower()),
             )
-            for row in daily_by_tariff_query
         ]
 
         return SalesStatsResponse(
