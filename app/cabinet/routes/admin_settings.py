@@ -220,6 +220,9 @@ async def get_setting(
     admin: User = Depends(require_permission('settings:read')),
 ):
     """Get a specific setting by key."""
+    if bot_configuration_service.is_hidden_setting(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Setting is managed on the IP control page')
+
     try:
         definition = bot_configuration_service.get_definition(key)
     except KeyError as error:
@@ -236,6 +239,9 @@ async def update_setting(
     db: AsyncSession = Depends(get_cabinet_db),
 ):
     """Update a setting value."""
+    if bot_configuration_service.is_hidden_setting(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Setting is managed on the IP control page')
+
     try:
         definition = bot_configuration_service.get_definition(key)
     except KeyError as error:
@@ -259,6 +265,9 @@ async def reset_setting(
     db: AsyncSession = Depends(get_cabinet_db),
 ):
     """Reset a setting to its default value."""
+    if bot_configuration_service.is_hidden_setting(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Setting is managed on the IP control page')
+
     try:
         definition = bot_configuration_service.get_definition(key)
     except KeyError as error:

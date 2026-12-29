@@ -70,6 +70,15 @@ class ReadOnlySettingError(RuntimeError):
 
 class BotConfigurationService:
     EXCLUDED_KEYS: set[str] = {'BOT_TOKEN', 'ADMIN_IDS'}
+    HIDDEN_KEYS: set[str] = {
+        'IP_CONTROL_ENABLED',
+        'IP_CONTROL_UNIQUE_IP_THRESHOLD',
+        'IP_CONTROL_WINDOW_HOURS',
+        'IP_CONTROL_INTERVAL_MINUTES',
+        'IP_CONTROL_COOLDOWN_HOURS',
+        'IP_CONTROL_CHAT_ID',
+        'IP_CONTROL_TOPIC_ID',
+    }
 
     READ_ONLY_KEYS: set[str] = set()
     PLAIN_TEXT_KEYS: set[str] = set()
@@ -322,13 +331,6 @@ class BotConfigurationService:
         'SUSPICIOUS_NOTIFICATIONS_TOPIC_ID': 'MONITORING',
         'TRAFFIC_CHECK_BATCH_SIZE': 'MONITORING',
         'TRAFFIC_CHECK_CONCURRENCY': 'MONITORING',
-        'IP_CONTROL_ENABLED': 'MONITORING',
-        'IP_CONTROL_UNIQUE_IP_THRESHOLD': 'MONITORING',
-        'IP_CONTROL_WINDOW_HOURS': 'MONITORING',
-        'IP_CONTROL_INTERVAL_MINUTES': 'MONITORING',
-        'IP_CONTROL_COOLDOWN_HOURS': 'MONITORING',
-        'IP_CONTROL_CHAT_ID': 'MONITORING',
-        'IP_CONTROL_TOPIC_ID': 'MONITORING',
         'ENABLE_LOGO_MODE': 'INTERFACE_BRANDING',
         'LOGO_FILE': 'INTERFACE_BRANDING',
         'HIDE_SUBSCRIPTION_LINK': 'INTERFACE_SUBSCRIPTION',
@@ -981,64 +983,6 @@ class BotConfigurationService:
             'example': '60',
             'warning': 'Защита от спама уведомлениями по одному и тому же пользователю.',
         },
-        'IP_CONTROL_ENABLED': {
-            'description': (
-                'Контроль уникальных IP по данным Remnawave: история запросов подписки и HWID-устройства. '
-                'Соседние адреса схлопываются в источник (IPv4 /24, IPv6 /64), чтобы CGNAT не выглядел шарингом. '
-                'При большом числе источников админу приходит уведомление в Telegram о возможном шаринге.'
-            ),
-            'format': 'Булево значение.',
-            'example': 'true',
-            'warning': 'Требует настроенный Remnawave API. Чат и топик задаются в Контроле IP.',
-            'dependencies': 'Remnawave API, IP_CONTROL_CHAT_ID, IP_CONTROL_TOPIC_ID, ADMIN_NOTIFICATIONS_CHAT_ID',
-        },
-        'IP_CONTROL_UNIQUE_IP_THRESHOLD': {
-            'description': (
-                'Порог источников за окно проверки. Соседние IP одной сети (/24 для IPv4, /64 для IPv6) '
-                'считаются одним источником. Если источников столько или больше — шлём уведомление о шаринге.'
-            ),
-            'format': 'Целое число (минимум 2).',
-            'example': '5',
-            'warning': 'Слишком низкий порог даст ложные срабатывания (дом + работа + LTE).',
-            'dependencies': 'IP_CONTROL_ENABLED',
-        },
-        'IP_CONTROL_WINDOW_HOURS': {
-            'description': 'За сколько часов считать источники IP из истории запросов Remnawave.',
-            'format': 'Целое число часов (минимум 1).',
-            'example': '24',
-            'dependencies': 'IP_CONTROL_ENABLED',
-        },
-        'IP_CONTROL_INTERVAL_MINUTES': {
-            'description': 'Как часто фоново проверять источники IP всех недавно активных пользователей.',
-            'format': 'Целое число минут (минимум 5).',
-            'example': '60',
-            'warning': 'Частые проверки нагружают Remnawave API.',
-            'dependencies': 'IP_CONTROL_ENABLED',
-        },
-        'IP_CONTROL_COOLDOWN_HOURS': {
-            'description': 'Не повторять Telegram-уведомление по одному и тому же пользователю чаще этого интервала.',
-            'format': 'Целое число часов (минимум 1).',
-            'example': '12',
-            'dependencies': 'IP_CONTROL_ENABLED',
-        },
-        'IP_CONTROL_CHAT_ID': {
-            'description': (
-                'Telegram-чат для уведомлений контроля IP. Если пусто — используется общий '
-                'ADMIN_NOTIFICATIONS_CHAT_ID.'
-            ),
-            'format': 'ID чата (обычно -100… для супергруппы).',
-            'example': '-1001234567890',
-            'dependencies': 'IP_CONTROL_ENABLED',
-        },
-        'IP_CONTROL_TOPIC_ID': {
-            'description': (
-                'Топик форума для уведомлений контроля IP. Если пусто — SUSPICIOUS_NOTIFICATIONS_TOPIC_ID, '
-                'затем общий ADMIN_NOTIFICATIONS_TOPIC_ID, иначе корень чата.'
-            ),
-            'format': 'Целое число ID топика. Пусто или 0 — взять запасной топик.',
-            'example': '14',
-            'dependencies': 'IP_CONTROL_ENABLED, IP_CONTROL_CHAT_ID',
-        },
         'REMNAWAVE_WEBHOOK_NOTIFY_NODE_CONNECTION_STATUS': {
             'description': (
                 'Уведомления администраторам о потере и восстановлении соединения с нодами из webhook-ов RemnaWave.'
@@ -1408,7 +1352,9 @@ class BotConfigurationService:
         cls.initialize_definitions()
         categories: dict[str, list[SettingDefinition]] = {}
 
-        for definition in cls._definitions.values():
+        for key, definition in cls._definitions.items():
+            if key in cls.HIDDEN_KEYS:
+                continue
             categories.setdefault(definition.category_key, []).append(definition)
 
         result: list[tuple[str, str, int]] = []
@@ -1422,9 +1368,17 @@ class BotConfigurationService:
     @classmethod
     def get_settings_for_category(cls, category_key: str) -> list[SettingDefinition]:
         cls.initialize_definitions()
-        filtered = [definition for definition in cls._definitions.values() if definition.category_key == category_key]
+        filtered = [
+            definition
+            for key, definition in cls._definitions.items()
+            if key not in cls.HIDDEN_KEYS and definition.category_key == category_key
+        ]
         filtered.sort(key=lambda definition: definition.key)
         return filtered
+
+    @classmethod
+    def is_hidden_setting(cls, key: str) -> bool:
+        return key in cls.HIDDEN_KEYS
 
     @classmethod
     def get_definition(cls, key: str) -> SettingDefinition:

@@ -134,6 +134,9 @@ async def get_setting(
     key: str,
     _: object = Security(require_api_token),
 ) -> SettingDefinition:
+    if bot_configuration_service.is_hidden_setting(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Setting is managed on the IP control page')
+
     try:
         definition = bot_configuration_service.get_definition(key)
     except KeyError as error:  # pragma: no cover - защита от некорректного ключа
@@ -149,6 +152,9 @@ async def update_setting(
     _: object = Security(require_api_token),
     db: AsyncSession = Depends(get_db_session),
 ) -> SettingDefinition:
+    if bot_configuration_service.is_hidden_setting(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Setting is managed on the IP control page')
+
     try:
         definition = bot_configuration_service.get_definition(key)
     except KeyError as error:
@@ -170,6 +176,9 @@ async def reset_setting(
     _: object = Security(require_api_token),
     db: AsyncSession = Depends(get_db_session),
 ) -> SettingDefinition:
+    if bot_configuration_service.is_hidden_setting(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, 'Setting is managed on the IP control page')
+
     try:
         definition = bot_configuration_service.get_definition(key)
     except KeyError as error:
