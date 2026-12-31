@@ -76,3 +76,53 @@ class ReorderRequest(BaseModel):
     """Request to bulk-reorder info pages."""
 
     items: list[ReorderItem] = Field(..., min_length=1)
+
+
+class LegacyFaqPageResponse(BaseModel):
+    """Legacy FAQ page from the bot-managed FAQ list."""
+
+    id: int
+    title: str
+    content: str
+    display_order: int
+    is_active: bool
+    updated_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LegacyFaqListResponse(BaseModel):
+    language: str
+    enabled: bool
+    pages: list[LegacyFaqPageResponse]
+
+
+class LegacyFaqCreateRequest(BaseModel):
+    language: str = Field(default='ru', pattern=r'^[a-z]{2}$')
+    title: str = Field(min_length=1, max_length=255)
+    content: str = ''
+    display_order: int | None = None
+    is_active: bool = True
+
+
+class LegacyFaqUpdateRequest(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=255)
+    content: str | None = None
+    display_order: int | None = None
+    is_active: bool | None = None
+
+
+class LegacyFaqSettingsRequest(BaseModel):
+    language: str = Field(default='ru', pattern=r'^[a-z]{2}$')
+    enabled: bool
+
+
+class LegacyRulesResponse(BaseModel):
+    language: str
+    content: str
+    updated_at: datetime | None = None
+
+
+class LegacyRulesUpdateRequest(BaseModel):
+    language: str = Field(default='ru', pattern=r'^[a-z]{2}$')
+    content: str

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.database.crud.faq import get_faq_page_by_id, get_faq_pages, get_faq_setting
 from app.database.crud.info_pages import (
     clear_replaces_tab,
     create_info_page,
@@ -14,7 +15,13 @@ from app.database.crud.info_pages import (
     reorder_info_pages,
     update_info_page,
 )
+from app.database.crud.rules import (
+    create_or_update_rules,
+    get_current_rules_content,
+    get_rules_by_language,
+)
 from app.database.models import User
+from app.services.faq_service import FaqService
 
 from ..dependencies import get_cabinet_db, require_permission
 from ..schemas.info_pages import (
@@ -22,6 +29,13 @@ from ..schemas.info_pages import (
     InfoPageListItem,
     InfoPageResponse,
     InfoPageUpdateRequest,
+    LegacyFaqCreateRequest,
+    LegacyFaqListResponse,
+    LegacyFaqPageResponse,
+    LegacyFaqSettingsRequest,
+    LegacyFaqUpdateRequest,
+    LegacyRulesResponse,
+    LegacyRulesUpdateRequest,
     ReorderRequest,
 )
 
@@ -49,6 +63,133 @@ async def list_all_info_pages(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail='Failed to load info pages',
         )
+
+
+@router.get('/legacy/faq', response_model=LegacyFaqListResponse)
+async def get_legacy_faq(
+    language: str = Query('ru', pattern=r'^[a-z]{2}$'),
+    admin: User = Depends(require_permission('info_pages:read')),
+    db: AsyncSession = Depends(get_cabinet_db),
+) -> LegacyFaqListResponse:
+    """List bot-managed FAQ pages for a language."""
+    lang = FaqService.normalize_language(language)
+    pages = await get_faq_pages(db, lang, include_inactive=True)
+    setting = await get_faq_setting(db, lang)
+    return LegacyFaqListResponse(
+        language=lang,
+        enabled=setting.is_enabled if setting else True,
+        pages=[LegacyFaqPageResponse.model_validate(page) for page in pages],
+    )
+
+
+@router.put('/legacy/faq/settings', response_model=LegacyFaqListResponse)
+async def update_legacy_faq_settings(
+    request: LegacyFaqSettingsRequest,
+    admin: User = Depends(require_permission('info_pages:edit')),
+    db: AsyncSession = Depends(get_cabinet_db),
+) -> LegacyFaqListResponse:
+    """Enable or disable the bot-managed FAQ tab for a language."""
+    lang = FaqService.normalize_language(request.language)
+    await FaqService.set_enabled(db, lang, request.enabled)
+    pages = await get_faq_pages(db, lang, include_inactive=True)
+    return LegacyFaqListResponse(
+        language=lang,
+        enabled=request.enabled,
+        pages=[LegacyFaqPageResponse.model_validate(page) for page in pages],
+    )
+
+
+@router.post('/legacy/faq', response_model=LegacyFaqPageResponse, status_code=status.HTTP_201_CREATED)
+async def create_legacy_faq_page(
+    request: LegacyFaqCreateRequest,
+    admin: User = Depends(require_permission('info_pages:edit')),
+    db: AsyncSession = Depends(get_cabinet_db),
+) -> LegacyFaqPageResponse:
+    """Create a bot-managed FAQ page."""
+    lang = FaqService.normalize_language(request.language)
+    page = await FaqService.create_page(
+        db,
+        language=lang,
+        title=request.title.strip(),
+        content=request.content,
+        display_order=request.display_order,
+        is_active=request.is_active,
+    )
+    return LegacyFaqPageResponse.model_validate(page)
+
+
+@router.put('/legacy/faq/{page_id}', response_model=LegacyFaqPageResponse)
+async def update_legacy_faq_page(
+    page_id: int,
+    request: LegacyFaqUpdateRequest,
+    admin: User = Depends(require_permission('info_pages:edit')),
+    db: AsyncSession = Depends(get_cabinet_db),
+) -> LegacyFaqPageResponse:
+    """Update a bot-managed FAQ page."""
+    page = await get_faq_page_by_id(db, page_id)
+    if not page:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='FAQ page not found')
+
+    update_data = request.model_dump(exclude_unset=True)
+    if 'title' in update_data and update_data['title'] is not None:
+        update_data['title'] = update_data['title'].strip()
+
+    page = await FaqService.update_page(db, page, **update_data)
+    return LegacyFaqPageResponse.model_validate(page)
+
+
+@router.delete('/legacy/faq/{page_id}', status_code=status.HTTP_204_NO_CONTENT)
+async def delete_legacy_faq_page(
+    page_id: int,
+    admin: User = Depends(require_permission('info_pages:edit')),
+    db: AsyncSession = Depends(get_cabinet_db),
+) -> None:
+    """Delete a bot-managed FAQ page."""
+    page = await get_faq_page_by_id(db, page_id)
+    if not page:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='FAQ page not found')
+    await FaqService.delete_page(db, page_id)
+
+
+@router.get('/legacy/rules', response_model=LegacyRulesResponse)
+async def get_legacy_rules(
+    language: str = Query('ru', pattern=r'^[a-z]{2}$'),
+    admin: User = Depends(require_permission('info_pages:read')),
+    db: AsyncSession = Depends(get_cabinet_db),
+) -> LegacyRulesResponse:
+    """Get bot-managed service rules for a language."""
+    lang = FaqService.normalize_language(language)
+    rules = await get_rules_by_language(db, lang)
+    content = rules.content if rules else await get_current_rules_content(db, lang)
+    return LegacyRulesResponse(
+        language=lang,
+        content=content,
+        updated_at=rules.updated_at if rules else None,
+    )
+
+
+@router.put('/legacy/rules', response_model=LegacyRulesResponse)
+async def update_legacy_rules(
+    request: LegacyRulesUpdateRequest,
+    admin: User = Depends(require_permission('info_pages:edit')),
+    db: AsyncSession = Depends(get_cabinet_db),
+) -> LegacyRulesResponse:
+    """Update bot-managed service rules for a language."""
+    lang = FaqService.normalize_language(request.language)
+    content = request.content.strip()
+    if not content:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Rules content is required')
+
+    rules = await create_or_update_rules(db, content, lang)
+    try:
+        from app.localization.texts import clear_rules_cache, refresh_rules_cache
+
+        clear_rules_cache()
+        await refresh_rules_cache(lang)
+    except Exception:
+        logger.warning('Failed to refresh rules cache', language=lang)
+
+    return LegacyRulesResponse(language=lang, content=rules.content, updated_at=rules.updated_at)
 
 
 @router.get('/{page_id}', response_model=InfoPageResponse)
