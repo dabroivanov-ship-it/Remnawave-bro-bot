@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot_factory import create_bot
 from app.config import settings
 from app.database.crud.saved_payment_method import (
     deactivate_payment_method,
@@ -324,8 +325,9 @@ async def charge_saved_card(
 
     paid = bool(result.get('paid')) or result.get('status') == 'succeeded'
     if paid and local_payment is not None:
+        bot = create_bot()
         try:
-            await payment_service._process_successful_yookassa_payment(db, local_payment)
+            await PaymentService(bot=bot)._process_successful_yookassa_payment(db, local_payment)
         except Exception as process_error:
             logger.error(
                 'Admin card charge created but balance processing failed',
@@ -335,6 +337,8 @@ async def charge_saved_card(
                 error=process_error,
                 exc_info=True,
             )
+        finally:
+            await bot.session.close()
 
     await PermissionService.log_action(
         db,

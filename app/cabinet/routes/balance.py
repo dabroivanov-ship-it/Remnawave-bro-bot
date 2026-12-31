@@ -1615,8 +1615,9 @@ async def charge_saved_card_for_topup(
 
     paid = bool(result.get('paid')) or result.get('status') == 'succeeded'
     if paid and local_payment is not None:
+        bot = create_bot()
         try:
-            await payment_service._process_successful_yookassa_payment(db, local_payment)
+            await PaymentService(bot=bot)._process_successful_yookassa_payment(db, local_payment)
         except Exception as process_error:
             logger.error(
                 'Saved card charge created but balance processing failed',
@@ -1629,6 +1630,8 @@ async def charge_saved_card_for_topup(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail='Payment succeeded but balance update failed. Contact support.',
             )
+        finally:
+            await bot.session.close()
 
     await db.commit()
 

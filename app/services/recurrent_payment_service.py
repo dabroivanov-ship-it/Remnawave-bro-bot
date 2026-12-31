@@ -106,7 +106,7 @@ async def process_recurrent_payments(db: AsyncSession, bot: Bot | None = None) -
     from app.services.payment_service import PaymentService
     from app.services.subscription_service import SubscriptionService
 
-    payment_service = PaymentService()
+    payment_service = PaymentService(bot=bot)
     subscription_service = SubscriptionService()
 
     try:
